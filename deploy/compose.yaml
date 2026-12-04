@@ -26,6 +26,9 @@ services:
     env_file:
       - path: .env
         required: false
+      - path: runtime.env
+        required: false
+        format: raw
     environment:
       SOFTSIDE_DB_PASSWORD: ${SOFTSIDE_DB_PASSWORD:?required}
       SOFTSIDE_DB: softside
