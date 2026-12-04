@@ -127,7 +127,7 @@ func GenerateTrackingLink(ctx *RequestContext) {
 		curUrl, err := ctx.TryToCreateShortTrackedUrl(targetUrl, 0, 0)
 
 		if err != nil {
-			panic(fmt.Errorf("Failed to generate tracking url for link: %s, err: $v", targetUrl, err))
+			log.Printf("Failed to generate tracking URL for link: %s, error: %v", targetUrl, err)
 			http.Error(ctx.W, "Something went wrong generating the link.", http.StatusInternalServerError)
 			return
 		}
@@ -388,7 +388,7 @@ func (ctx *RequestContext) matchWebPage(trackingHitId TrackingHitId, defaultToHo
 			if session != nil {
 				sessionDayDebug = session.Day
 			}
-			log.Printf("session.Day: %d. CourseDay: $d", sessionDayDebug, courseDay)
+			log.Printf("session.Day: %d. CourseDay: %d", sessionDayDebug, courseDay)
 			
 			if session == nil {
 				// If there's no session name, then go to the course page.

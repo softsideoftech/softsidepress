@@ -118,7 +118,7 @@ func (ctx *RequestContext) GetCurMemberTime() *time.Time {
 	var memberLocation = ListMemberLocation{Id: ctx.MemberCookie.ListMemberId}
 	err := ctx.DB.Select(&memberLocation)
 	if memberLocation.TimeZone == "" {
-		log.Printf("ERROR: Missing ListMemberLocation for list_member_id: %d, error: ", ctx.MemberCookie.ListMemberId, err)
+		log.Printf("ERROR: Missing ListMemberLocation for list_member_id: %d, error: %v", ctx.MemberCookie.ListMemberId, err)
 	}
 	memberTime := SystemTime{time.Now()}.GetMemberTime(memberLocation)
 	return &memberTime

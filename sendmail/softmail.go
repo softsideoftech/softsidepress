@@ -10,7 +10,7 @@ import (
 func main() {
 	defer (func() {
 		if r := recover(); r != nil {
-			log.Printf("PANIC: %v\n", r, string(debug.Stack()))
+			log.Printf("PANIC: %v\n%s", r, debug.Stack())
 		}
 	})();
 	args := os.Args[1:]

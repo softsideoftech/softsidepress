@@ -21,7 +21,7 @@ func QueryDb(w http.ResponseWriter, r *http.Request) {
 	rows, err := db.Query("SELECT * FROM list_members limit 60")
 
 	if err != nil {
-		log.Println("Error: %v", err)
+		log.Printf("Error: %v", err)
 	}
 	println("HELLO WORLD!!!")
 

@@ -23,7 +23,7 @@ type AnnonymousUser struct {
 }
 
 func (bkd *Backend) Login(username, password string) (smtp.User, error) {
-	log.Println("received email from username: %v, password: %v", username, password)
+	log.Printf("received email from username: %s", username)
 	if true {
 		return &User{}, nil	
 	}

@@ -8,7 +8,7 @@ import (
 	"github.com/jaytaylor/html2text"
 	"github.com/sourcegraph/go-ses"
 	"github.com/veqryn/go-email/email"
-	"gopkg.in/russross/blackfriday.v2"
+	"github.com/russross/blackfriday/v2"
 	"hash/fnv"
 	htmlTemplate "html/template"
 	txtTemplate "text/template"

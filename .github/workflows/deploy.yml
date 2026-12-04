@@ -1,0 +1,76 @@
+name: Test and deploy
+on:
+  pull_request:
+  push:
+    branches: [master]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: softside-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: go test ./...
+      - run: docker build -t softside:test .
+      - name: Verify the container connects to PostgreSQL
+        run: |
+          docker network create softside-ci
+          trap 'docker rm -f softside-ci-web softside-ci-db; docker network rm softside-ci' EXIT
+          docker run -d --name softside-ci-db --network softside-ci --network-alias db \
+            -e POSTGRES_DB=softside -e POSTGRES_USER=softside -e POSTGRES_PASSWORD=ci-test postgres:17-alpine
+          for attempt in $(seq 1 30); do
+            if docker exec softside-ci-db pg_isready -h 127.0.0.1 -U softside; then break; fi
+            sleep 1
+          done
+          docker exec softside-ci-db psql -U softside -d softside -v ON_ERROR_STOP=1 \
+            -c 'CREATE TABLE list_members (id bigint PRIMARY KEY)'
+          docker run -d --name softside-ci-web --network softside-ci -p 127.0.0.1:8080:8080 \
+            -e SOFTSIDE_DB=softside -e SOFTSIDE_DB_USER=softside -e SOFTSIDE_DB_PASSWORD=ci-test \
+            -e SOFTSIDE_DB_ADDRESS=db:5432 -e SOFTSIDE_BACKGROUND_ENABLED=false softside:test
+          curl --retry 10 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:8080/healthz
+  deploy:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master'
+    needs: test
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build release on CI
+        run: |
+          docker build --platform linux/amd64 -t softside:${{ github.sha }} .
+          docker save softside:${{ github.sha }} | gzip > softside.tar.gz
+      - name: Install release on the droplet
+        env:
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          HOST: ${{ secrets.DEPLOY_HOST }}
+        run: |
+          set -euo pipefail
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          ssh "deploy@$HOST" 'install -m 700 -d ~/softside'
+          scp softside.tar.gz deploy/compose.yaml "deploy@$HOST:softside/"
+          ssh "deploy@$HOST" bash -s -- "${{ github.sha }}" <<'REMOTE'
+          set -euo pipefail
+          cd ~/softside
+          test -s .env
+          test -d content/pages
+          test -d content/html
+          # Refuse to start the public app until the imported schema is present.
+          docker load < softside.tar.gz
+          export SOFTSIDE_IMAGE="softside:$1"
+          docker compose up -d --wait --wait-timeout 90 db
+          test "$(docker compose exec -T db psql -U softside -d softside -Atqc "SELECT to_regclass('public.list_members') IS NOT NULL")" = t
+          docker compose up -d --wait --wait-timeout 90 web
+          docker compose exec -T web wget -q -O /dev/null http://127.0.0.1:8080/
+          rm -f softside.tar.gz
+          REMOTE
