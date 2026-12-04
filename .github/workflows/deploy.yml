@@ -34,7 +34,7 @@ jobs:
           docker run -d --name softside-ci-web --network softside-ci -p 127.0.0.1:8080:8080 \
             -e SOFTSIDE_DB=softside -e SOFTSIDE_DB_USER=softside -e SOFTSIDE_DB_PASSWORD=ci-test \
             -e SOFTSIDE_DB_ADDRESS=db:5432 -e SOFTSIDE_BACKGROUND_ENABLED=false softside:test
-          curl --retry 10 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:8080/healthz
+          curl --retry 10 --retry-all-errors --retry-delay 1 -fsS http://127.0.0.1:8080/healthz
   deploy:
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master'
     needs: test
