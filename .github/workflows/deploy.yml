@@ -68,9 +68,10 @@ jobs:
           # Refuse to start the public app until the imported schema is present.
           docker load < softside.tar.gz
           export SOFTSIDE_IMAGE="softside:$1"
-          docker compose up -d --wait --wait-timeout 90 db
-          test "$(docker compose exec -T db psql -U softside -d softside -Atqc "SELECT to_regclass('public.list_members') IS NOT NULL")" = t
-          docker compose up -d --wait --wait-timeout 90 web
-          docker compose exec -T web wget -q -O /dev/null http://127.0.0.1:8080/
+          # Keep Docker Compose from consuming the remaining SSH script as stdin.
+          docker compose up -d --wait --wait-timeout 90 db </dev/null
+          test "$(docker compose exec -T db psql -U softside -d softside -Atqc "SELECT to_regclass('public.list_members') IS NOT NULL" </dev/null)" = t
+          docker compose up -d --wait --wait-timeout 90 web </dev/null
+          docker compose exec -T web wget -q -O /dev/null http://127.0.0.1:8080/ </dev/null
           rm -f softside.tar.gz
           REMOTE
